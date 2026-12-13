@@ -36,4 +36,17 @@ mcp.tool()(get_current_weather)
 
 
 if __name__ == "__main__":
-    mcp.run()  # default transport: stdio
+    # Two ways to run the same server:
+    #   stdio (default) - a client starts this file as a subprocess (local use)
+    #   http            - a long-running web server clients reach by URL
+    #                     (Docker, cloud):  http://<host>:<port>/mcp
+    if os.getenv("MCP_TRANSPORT", "stdio") == "http":
+        mcp.run(
+            transport="streamable-http",
+            # 0.0.0.0 = accept connections from outside this machine/container.
+            # 127.0.0.1 would only accept connections from inside the container.
+            host=os.getenv("MCP_HOST", "0.0.0.0"),
+            port=int(os.getenv("PORT", "8000")),  # cloud hosts usually set PORT
+        )
+    else:
+        mcp.run()

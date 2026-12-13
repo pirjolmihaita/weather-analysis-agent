@@ -19,8 +19,10 @@ from prompts import build_system_prompt
 
 log = logging.getLogger("agent")
 
-# Which MCP server to use: start mcp_server.py with the same Python (.venv).
-SERVER = StdioServerParameters(
+# Which MCP server to use:
+# - MCP_SERVER_URL set -> connect over HTTP to a running server (Docker / cloud)
+# - otherwise          -> start mcp_server.py ourselves as a subprocess (stdio)
+SERVER = config.MCP_SERVER_URL or StdioServerParameters(
     command=sys.executable,
     args=[os.path.join(os.path.dirname(os.path.abspath(__file__)), "mcp_server.py")],
 )
@@ -60,6 +62,7 @@ async def run_agent_async(user_input: str, server=SERVER) -> str:
         # 1. Discover tools from the server (the agent did not know them).
         mcp_tools = (await client.list_tools()).tools
         tools = [to_ollama_tool(t) for t in mcp_tools]
+        log.info("[mcp] server: %s", server if isinstance(server, str) else "local (stdio)")
         log.info("[mcp] tools from server: %s", [t.name for t in mcp_tools])
 
         messages = [

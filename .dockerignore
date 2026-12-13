@@ -1,0 +1,8 @@
+# Files Docker must NOT send into the build (like .gitignore, but for images).
+.env
+.venv/
+.git/
+logs/
+__pycache__/
+*.py[cod]
+tests/

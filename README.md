@@ -37,6 +37,8 @@ AI-agent/
 ├── agent.py             # agent loop, MCP client
 ├── mcp_server.py        # MCP server exposing the weather tools
 ├── run_daily.bat        # started by Windows Task Scheduler (daily report by email)
+├── Dockerfile           # one image for agent + MCP server
+├── docker-compose.yml   # ollama + mcp-server + agent
 ├── llm.py               # Ollama client
 ├── config.py            # settings from .env
 ├── prompts.py           # system prompt (includes today's date)
@@ -68,6 +70,25 @@ python -m unittest -v                                 # tests
 
 Logs are written to `logs/agent.log`. If a run with `--email` fails, an
 `[EROARE]` email is sent instead of the report.
+
+## Docker
+
+The whole system runs as 3 containers (`docker-compose.yml`):
+`ollama` (the model), `mcp-server` (the tools, HTTP on port 8000) and
+`agent` (runs once and exits). One image (`Dockerfile`) is used for both
+`agent` and `mcp-server`.
+
+```powershell
+docker compose up -d --build                       # start ollama + mcp-server (first time downloads the model)
+docker compose run --rm agent python main.py <q>   # ask something, no email
+docker compose run --rm agent                      # daily report, with email
+docker compose down                                # stop (the model stays in the volume)
+```
+
+Secrets come from `.env` at runtime and are never copied into the image.
+
+Without Docker, the agent starts `mcp_server.py` itself (stdio). With
+`MCP_SERVER_URL=http://localhost:8000/mcp` it connects to a running server instead.
 
 ## Daily schedule (Windows)
 

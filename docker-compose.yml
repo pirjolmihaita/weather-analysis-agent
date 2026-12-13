@@ -1,0 +1,68 @@
+﻿# The whole system: 3 containers on one private Docker network.
+#
+#   agent --HTTP--> mcp-server --> Open-Meteo
+#     \----HTTP--> ollama (qwen3:4b)
+#
+# Containers reach each other BY SERVICE NAME (http://ollama:11434),
+# Docker provides the DNS.
+#
+# Commands:
+#   docker compose up -d            start ollama + mcp-server (background)
+#   docker compose run --rm agent   run the agent once (sends the email)
+#   docker compose logs -f          follow the logs
+#   docker compose down             stop everything (the model volume stays)
+
+services:
+
+  # The LLM. Official image, nothing to build.
+  ollama:
+    image: ollama/ollama:0.40.18
+    volumes:
+      - ollama-data:/root/.ollama      # downloaded models survive restarts
+    healthcheck:                       # "ready" = the API answers
+      test: ["CMD", "ollama", "list"]
+      interval: 5s
+      timeout: 5s
+      retries: 20
+    restart: unless-stopped
+
+  # One-shot helper: downloads the model into the volume, then exits.
+  # The second time it finds the model already there and finishes in a second.
+  ollama-pull:
+    image: ollama/ollama:0.40.18
+    environment:
+      OLLAMA_HOST: http://ollama:11434 # talk to the "ollama" container
+    entrypoint: ["ollama", "pull", "qwen3:4b"]
+    depends_on:
+      ollama:
+        condition: service_healthy
+
+  # Our MCP server (the tools), built from our Dockerfile.
+  mcp-server:
+    build: .
+    image: weather-agent
+    environment:
+      MCP_TRANSPORT: http
+    ports:
+      - "8000:8000"                    # also reachable from the laptop (for debugging)
+    restart: unless-stopped
+
+  # Our agent: runs once, sends the email, exits.
+  agent:
+    image: weather-agent               # same image as mcp-server
+    command: ["python", "main.py", "--email"]
+    env_file: .env                     # SMTP settings + password (never baked into the image)
+    environment:                       # these override values from .env
+      OLLAMA_HOST: http://ollama:11434
+      MCP_SERVER_URL: http://mcp-server:8000/mcp
+    volumes:
+      - ./logs:/app/logs               # logs land in the project folder on the host
+    depends_on:
+      mcp-server:
+        condition: service_started
+      ollama-pull:
+        condition: service_completed_successfully
+    profiles: ["manual"]               # not started by "up"; run it with "docker compose run"
+
+volumes:
+  ollama-data:

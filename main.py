@@ -36,7 +36,7 @@ def setup_logging():
         handlers=[logging.StreamHandler(), file_handler],
     )
     # The HTTP libraries are very chatty at INFO level.
-    for noisy in ("httpx", "mcp"):
+    for noisy in ("httpx", "httpx2", "mcp"):
         logging.getLogger(noisy).setLevel(logging.WARNING)
 
 

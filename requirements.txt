@@ -1,4 +1,4 @@
-ollama
-requests
-python-dotenv
-mcp
+mcp==2.3.0
+ollama==0.6.5
+python-dotenv==1.2.4
+requests==2.34.2

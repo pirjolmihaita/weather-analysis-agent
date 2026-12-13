@@ -16,6 +16,10 @@ TIMEZONE = os.getenv("WEATHER_TIMEZONE", "Europe/Bucharest")
 # Agent
 MAX_AGENT_STEPS = int(os.getenv("MAX_AGENT_STEPS", "6"))
 
+# MCP server: empty = start mcp_server.py locally (stdio);
+# a URL = connect to an already running server, e.g. http://localhost:8000/mcp
+MCP_SERVER_URL = os.getenv("MCP_SERVER_URL", "")
+
 # Email
 SMTP_HOST = os.getenv("SMTP_HOST")
 SMTP_PORT = int(os.getenv("SMTP_PORT", "587"))
