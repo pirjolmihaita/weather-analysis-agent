@@ -32,6 +32,15 @@ jobs:
           EMAIL_PASSWORD: ${{ secrets.EMAIL_PASSWORD }}
           EMAIL_RECEIVER: ${{ secrets.EMAIL_RECEIVER }}
         run: |
+          # Fail fast: better to stop in 2 seconds than after 10 minutes of model work.
+          missing=""
+          for name in SMTP_HOST SMTP_PORT EMAIL_SENDER EMAIL_PASSWORD EMAIL_RECEIVER; do
+            if [ -z "${!name}" ]; then missing="$missing $name"; fi
+          done
+          if [ -n "$missing" ]; then
+            echo "::error::Missing GitHub secrets:$missing (Settings -> Secrets and variables -> Actions)"
+            exit 1
+          fi
           {
             echo "SMTP_HOST=$SMTP_HOST"
             echo "SMTP_PORT=$SMTP_PORT"
