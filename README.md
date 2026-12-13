@@ -1,0 +1,67 @@
+# Weather AI Agent
+
+Local weather agent (Python 3.12) built without frameworks. A local Ollama
+model (`qwen3:4b`) decides which tool to call and with which arguments; the
+tools fetch data from Open-Meteo and compute risks deterministically.
+
+## How it works
+
+```text
+user question
+   -> agent.py connects to mcp_server.py (MCP over stdio) and lists its tools
+   -> agent loop: LLM picks a tool + arguments
+   -> agent forwards the call to the MCP server
+   -> tool runs (tools/weather.py), risks computed in Python (tools/risk_analysis.py)
+   -> result (or error) goes back to the LLM
+   -> repeat until the LLM answers without calling a tool
+```
+
+The same MCP server can be used by other clients, e.g. Claude Code:
+
+```powershell
+claude mcp add weather -- C:\Users\pirjo\AI-agent\.venv\Scripts\python.exe C:\Users\pirjo\AI-agent\mcp_server.py
+```
+
+Tools available to the model:
+
+| Tool | Use |
+|------|-----|
+| `get_weather_forecast(city, days)` | daily forecast with risks: frost, black ice, heavy precipitation, strong wind |
+| `get_current_weather(city)` | weather right now |
+
+## Layout
+
+```text
+AI-agent/
+├── main.py              # CLI entry point
+├── agent.py             # agent loop, MCP client
+├── mcp_server.py        # MCP server exposing the weather tools
+├── mcp_client_demo.py   # minimal MCP client, no LLM (for learning)
+├── llm.py               # Ollama client
+├── config.py            # settings from .env
+├── prompts.py           # system prompt (includes today's date)
+├── tools/
+│   ├── weather.py       # Open-Meteo tools (geocoding + forecast + current)
+│   ├── risk_analysis.py # deterministic risk rules
+│   └── email_tool.py    # SMTP email
+└── tests/               # unit tests (no network, no LLM)
+```
+
+## Setup
+
+```powershell
+python -m venv .venv
+.\.venv\Scripts\Activate.ps1
+pip install -r requirements.txt
+copy .env.example .env
+ollama pull qwen3:4b
+```
+
+## Run
+
+```powershell
+python main.py                                        # tomorrow's report for DEFAULT_CITY
+python main.py "Pot merge maine cu masina la Cluj?"   # any question
+python main.py --email                                # also send the answer by email
+python -m unittest -v                                 # tests
+```
