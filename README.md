@@ -36,7 +36,7 @@ AI-agent/
 ├── main.py              # CLI entry point
 ├── agent.py             # agent loop, MCP client
 ├── mcp_server.py        # MCP server exposing the weather tools
-├── mcp_client_demo.py   # minimal MCP client, no LLM (for learning)
+├── run_daily.bat        # started by Windows Task Scheduler (daily report by email)
 ├── llm.py               # Ollama client
 ├── config.py            # settings from .env
 ├── prompts.py           # system prompt (includes today's date)
@@ -65,3 +65,16 @@ python main.py "Pot merge maine cu masina la Cluj?"   # any question
 python main.py --email                                # also send the answer by email
 python -m unittest -v                                 # tests
 ```
+
+Logs are written to `logs/agent.log`. If a run with `--email` fails, an
+`[EROARE]` email is sent instead of the report.
+
+## Daily schedule (Windows)
+
+```powershell
+schtasks /create /tn "WeatherAgent" /tr "C:\Users\pirjo\AI-agent\run_daily.bat" /sc daily /st 07:00
+```
+
+On a laptop, in the task's properties: enable "Run task as soon as possible
+after a scheduled start is missed" and disable "Start the task only if the
+computer is on AC power".

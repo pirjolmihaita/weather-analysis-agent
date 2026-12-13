@@ -7,6 +7,7 @@ With MCP:    agent.py knows NOTHING about weather. It connects to a server,
 """
 import asyncio
 import json
+import logging
 import os
 import sys
 
@@ -15,6 +16,8 @@ from mcp import Client, StdioServerParameters
 import config
 from llm import call_llm
 from prompts import build_system_prompt
+
+log = logging.getLogger("agent")
 
 # Which MCP server to use: start mcp_server.py with the same Python (.venv).
 SERVER = StdioServerParameters(
@@ -51,13 +54,13 @@ async def execute_tool(client: Client, name: str, arguments: dict) -> dict:
     return {"result": text}
 
 
-async def run_agent_async(user_input: str, server=SERVER, verbose: bool = True) -> str:
+async def run_agent_async(user_input: str, server=SERVER) -> str:
+    log.info("question: %s", user_input)
     async with Client(server) as client:
         # 1. Discover tools from the server (the agent did not know them).
         mcp_tools = (await client.list_tools()).tools
         tools = [to_ollama_tool(t) for t in mcp_tools]
-        if verbose:
-            print(f"[mcp] tools from server: {[t.name for t in mcp_tools]}")
+        log.info("[mcp] tools from server: %s", [t.name for t in mcp_tools])
 
         messages = [
             {"role": "system", "content": build_system_prompt()},
@@ -79,14 +82,13 @@ async def run_agent_async(user_input: str, server=SERVER, verbose: bool = True) 
                 name = tool_call.function.name
                 arguments = tool_call.function.arguments or {}
 
-                if verbose:
-                    print(f"[tool] {name}({arguments})")
+                log.info("[tool] %s(%s)", name, arguments)
 
                 # 3. The tool runs on the MCP server, not here.
                 result = await execute_tool(client, name, arguments)
 
-                if verbose and "error" in result:
-                    print(f"[tool] error: {result['error']}")
+                if "error" in result:
+                    log.warning("[tool] error: %s", result["error"])
 
                 messages.append({
                     "role": "tool",
@@ -97,6 +99,6 @@ async def run_agent_async(user_input: str, server=SERVER, verbose: bool = True) 
         raise RuntimeError("Maximum agent iterations reached.")
 
 
-def run_agent(user_input: str, verbose: bool = True) -> str:
+def run_agent(user_input: str) -> str:
     """Sync wrapper so main.py does not need to know about asyncio."""
-    return asyncio.run(run_agent_async(user_input, verbose=verbose))
+    return asyncio.run(run_agent_async(user_input))
