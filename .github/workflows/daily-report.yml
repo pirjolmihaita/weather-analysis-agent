@@ -1,0 +1,61 @@
+# GitHub Actions: runs the whole Docker Compose system in GitHub's cloud
+# every morning, sends the email, then the machine is thrown away.
+# Your laptop can be off.
+#
+# Secrets (repo -> Settings -> Secrets and variables -> Actions):
+#   SMTP_HOST, SMTP_PORT, EMAIL_SENDER, EMAIL_PASSWORD, EMAIL_RECEIVER
+
+name: Daily weather report
+
+on:
+  schedule:
+    # Cron in UTC. 05:00 UTC = 07:00 in Romania in winter (08:00 in summer).
+    # GitHub may start scheduled runs a few minutes late.
+    - cron: "0 5 * * *"
+  workflow_dispatch:        # adds a "Run workflow" button for manual tests
+
+jobs:
+  report:
+    runs-on: ubuntu-latest  # a fresh Linux VM with Docker already installed
+    timeout-minutes: 45
+
+    steps:
+      # 1. Get the code from this repo onto the VM.
+      - uses: actions/checkout@v4
+
+      # 2. Build .env from GitHub Secrets (the password never appears in the repo or logs).
+      - name: Create .env from secrets
+        env:
+          SMTP_HOST: ${{ secrets.SMTP_HOST }}
+          SMTP_PORT: ${{ secrets.SMTP_PORT }}
+          EMAIL_SENDER: ${{ secrets.EMAIL_SENDER }}
+          EMAIL_PASSWORD: ${{ secrets.EMAIL_PASSWORD }}
+          EMAIL_RECEIVER: ${{ secrets.EMAIL_RECEIVER }}
+        run: |
+          {
+            echo "SMTP_HOST=$SMTP_HOST"
+            echo "SMTP_PORT=$SMTP_PORT"
+            echo "EMAIL_SENDER=$EMAIL_SENDER"
+            echo "EMAIL_PASSWORD=$EMAIL_PASSWORD"
+            echo "EMAIL_RECEIVER=$EMAIL_RECEIVER"
+          } > .env
+
+      # 3. Same commands you run on the laptop.
+      - name: Start ollama + mcp-server (downloads the model)
+        run: docker compose up -d --build
+
+      - name: Run the agent (sends the email)
+        run: docker compose run --rm agent
+
+      # 4. Keep the logs of every run, downloadable from the run page.
+      - name: Upload logs
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: agent-logs
+          path: logs/
+          if-no-files-found: ignore
+
+      - name: Show container logs on failure
+        if: failure()
+        run: docker compose logs --tail 50
