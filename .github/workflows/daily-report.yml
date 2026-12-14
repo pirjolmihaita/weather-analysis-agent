@@ -11,7 +11,7 @@ on:
   schedule:
     # Cron in UTC. 05:00 UTC = 07:00 in Romania in winter (08:00 in summer).
     # GitHub may start scheduled runs a few minutes late.
-    - cron: "0 5 * * *"
+    - cron: "50 19 * * *"   # TEST: 21:50 Romania time
   workflow_dispatch:        # adds a "Run workflow" button for manual tests
 
 jobs:
